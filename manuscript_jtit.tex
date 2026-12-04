@@ -1,0 +1,200 @@
+% Draft manuscript for JTIT. The journal requires its official LaTeX template;
+% transfer this content into the current JTIT template before submission.
+% This anonymized review copy deliberately omits author-identifying details.
+% IMPORTANT: reported values are transcribed from saved notebook output and
+% require validation against the original run database/artifacts before submission.
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=25mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{amsmath}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\usepackage{caption}
+\usepackage{enumitem}
+\setlength{\emergencystretch}{2em}
+
+\title{When Does Speech Enhancement Help Automatic Speech Recognition? A Paired English--Moroccan Darija Evaluation of Observation Adding}
+\author{Anonymous authors\\\small Affiliations and contact details withheld for double-blind review}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Speech enhancement can improve perceived signal quality while degrading automatic speech recognition (ASR), particularly when enhancement artifacts remove cues used by a recognizer. This study evaluates that trade-off in a paired English--Moroccan Darija design using MetricGAN+ and an oracle Wiener reference, with observation-adding coefficients $\alpha\in\{0,0.5,1\}$ and multilingual Whisper-tiny. The reported full run comprises 400 LibriSpeech English and 300 DODa Darija utterances, four DEMAND noise environments, and six input signal-to-noise ratios. Every method and coefficient is derived from a common noisy mixture; the noisy condition is computed once and shared at $\alpha=0$. The notebook's saved outputs report 16,800 completed mixtures, 84,000 scored conditions, and no recorded ASR or mixture failures. Aggregate outputs show that MetricGAN+ increases PESQ in both languages but is associated with higher WER than noisy input at both nonzero coefficients. The oracle Wiener condition has lower aggregate WER at both coefficients in English and at $\alpha=1$ in Darija. Reported paired speaker-cluster bootstrap contrasts are consistent with these descriptive patterns, but their inferential status is uncertain: the analysis emitted covariance-model runtime warnings, and Darija has only seven contributor clusters. Because the underlying run database is unavailable, all numerical results here are recovered from embedded notebook output and are not independently audited. These findings should therefore be treated as provisional evidence that perceptual improvement does not guarantee ASR benefit, not as definitive language-wide estimates.
+\end{abstract}
+
+\noindent\textbf{Keywords:} automatic speech recognition, Moroccan Darija, observation adding, speech enhancement, word error rate
+
+\section{Introduction}
+
+Speech enhancement is frequently placed before automatic speech recognition (ASR) to attenuate noise and improve intelligibility. Yet an enhancement front end is not guaranteed to improve recognition. A denoiser may suppress speech components that are useful to a recognizer or introduce artifacts that are perceptually tolerable but harmful to its acoustic representations. This distinction matters in voice communications, where the deployed objective is successful transmission of linguistic content rather than signal quality in isolation.
+
+The present work asks whether enhancement quality gains translate into lower ASR word error rate (WER), and whether the answer depends on language and the degree of enhancement. We evaluate English and Moroccan Darija with the same multilingual Whisper-tiny recognizer, two enhancement references, and a three-point observation-adding path. The central design feature is pairing: for a given utterance, noise recording, and input SNR, all conditions are derived from one stored noisy mixture. This avoids confounding enhancement condition with a different noise realization.
+
+The contribution is a reproducible bilingual comparison of perceptual and ASR outcomes under paired simulated noise, including an explicit dose-response analysis. The results available in the saved notebook are preliminary in an evidential sense: the completed-run status and aggregate tables are embedded, but the underlying SQLite data and exported analysis files are not available for independent recomputation. We therefore distinguish notebook-reported completion from independently verified evidence throughout.
+
+\section{Related work}
+
+Speech enhancement systems are commonly evaluated with perceptual or intelligibility metrics, but these metrics capture different constructs. PESQ estimates perceived speech quality, while STOI and ESTOI estimate intelligibility under particular degradation assumptions; scale-invariant signal-to-distortion ratio (SI-SDR) measures waveform fidelity up to scale. None directly measures recognition performance. MetricGAN+ uses metric-oriented adversarial training and reports improvements on VoiceBank--DEMAND, but off-domain benefit must be established empirically \cite{fu2021metricgan}.
+
+The interaction between enhancement and recognition has been studied through integrated and cascaded systems. Observation adding interpolates a noisy observation with an enhanced estimate, retaining some original signal information; prior work motivates it as a way to reduce the adverse effect of enhancement artifacts \cite{wang2024bridging,iwamoto2022artifacts}. Recent studies likewise report that enhancement can help some recognizers and harm others, and that the interpolation optimum may be model- and condition-dependent \cite{chondhekar2025denoising,dutch2026,polar2026}. Such findings motivate evaluating a coefficient path rather than treating full enhancement as the only relevant condition.
+
+Recognition evaluation also depends on the recognizer, language-specific text normalization, and the unit of statistical resampling. LibriSpeech is a read English corpus with speaker and chapter metadata \cite{panayotov2015librispeech}; DODa provides Moroccan Darija speech and documents a small contributor population \cite{doda}. The DEMAND database supplies environmental noise recordings \cite{thiemann2013demand}. Because utterances from one speaker are dependent, sentence-level resampling can underestimate uncertainty; speaker-cluster resampling is preferable when the number of clusters supports it \cite{bisani2004bootstrap}. Multiple paired contrasts require multiplicity control, for which Holm's sequential procedure is used \cite{holm1979}.
+
+\section{Research conducted}
+
+\subsection{Corpora and design}
+
+The notebook describes a sample of 400 English utterances from LibriSpeech test-clean and 300 Darija utterances from DODa. It reports 40 English speakers and seven Darija contributors. Darija contributor identifiers were reconstructed using index ranges in the dataset documentation rather than provided as row-level speaker labels; this is a limitation of the available corpus metadata. The Arabic corrected transcript is the Darija target, while the English translation is not used as reference text.
+
+Four DEMAND environments were selected: DKITCHEN, NPARK, STRAFFIC, and TMETRO. The design uses six input SNR values ($-5,0,5,10,15,20$ dB). The notebook labels DKITCHEN and NPARK as calibration environments and STRAFFIC and TMETRO as shifted environments. These are design groupings only; they do not establish whether a particular recording was included in an enhancement model's training set.
+
+The factorial design contains $700\times4\times6=16{,}800$ utterance--noise--SNR mixtures. The two enhancement references are MetricGAN+ and an oracle Wiener method. Observation adding is defined as
+\begin{equation}
+ y_{\alpha}(t)=(1-\alpha)x(t)+\alpha\hat{s}(t),\qquad \alpha\in\{0,0.5,1\},
+\end{equation}
+where $x$ is the noisy mixture and $\hat{s}$ is the enhanced estimate. At $\alpha=0$, both nominal enhancer rows map to the same canonical noisy waveform. Accordingly, each mixture yields five unique scored audio conditions: noisy input and two positive-$\alpha$ conditions for each enhancer. The reported total is 84,000 unique conditions. The oracle Wiener condition uses knowledge of the exact simulated noise and is therefore a privileged reference, not a deployable blind denoiser.
+
+\subsection{Enhancement, recognition, and outcomes}
+
+The reported ASR system is multilingual Whisper-tiny through faster-whisper, configured for transcription. Model revisions are pinned in the notebook. Conditions are evaluated with WER and signal-quality measures including PESQ, STOI, ESTOI, and SI-SDR. The primary Arabic normalization folds selected orthographic variants and removes marks and punctuation; a basic-normalization sensitivity analysis is also part of the notebook design. Arabic normalization is lossy and language-specific, and WER values must not be interpreted as directly comparable across English and Darija.
+
+For condition $c$, corpus WER is computed as total substitutions, deletions, and insertions divided by the total number of reference words:
+\begin{equation}
+ \mathrm{WER}_c=\frac{\sum_i(S_{ic}+D_{ic}+I_{ic})}{\sum_iN_i}.
+\end{equation}
+The primary contrast is paired $\Delta\mathrm{WER}=\mathrm{WER}_{\mathrm{condition}}-\mathrm{WER}_{\mathrm{noisy}}$; negative values favor the condition. The notebook reports speaker-cluster bootstrap intervals and null-centered two-sided bootstrap tests, with Holm adjustment within language across the six planned WER contrasts. However, the full resampling draws and cluster-level observations are unavailable here, so this statistical procedure and its numerical outputs could not be recomputed independently.
+
+\subsection{Reported execution and evidence status}
+
+Saved notebook outputs report a passed smoke validation (64/64 mixtures, 320/320 unique conditions, 16/16 clean references) and a completed full profile (16,800/16,800 mixtures, 84,000/84,000 conditions, 700/700 clean references; zero logged mixture, condition-ASR, or clean-ASR errors). The recorded full-profile duration is approximately 9.35 hours. These are statements contained in the notebook outputs, not independent verification: the Kaggle working directory, SQLite database, generated CSV files, and bootstrap draws were unavailable during manuscript preparation.
+
+\section{Results}
+
+\subsection{Aggregate metric outcomes}
+
+Table~\ref{tab:means} reproduces the aggregate means printed in the notebook output. MetricGAN+ has higher PESQ than noisy input in both languages. This quality improvement does not correspond to a lower reported WER: MetricGAN+ WER is higher at both nonzero coefficients in English and Darija. The oracle Wiener reference has lower aggregate WER than noisy input at both coefficients in English and at $\alpha=1$ in Darija. These are descriptive patterns and do not alone establish population-level effects.
+
+\begin{table}[ht]
+\centering
+\caption{Aggregate means transcribed from saved notebook output.}
+\label{tab:means}
+\small
+\begin{tabular}{llrrr}
+\toprule
+Language & Condition & PESQ & STOI & WER\\
+\midrule
+Darija & Noisy & 1.807528 & 0.872792 & 1.319804\\
+Darija & MetricGAN+ $\alpha=0.5$ & 2.152530 & 0.874119 & 1.422097\\
+Darija & MetricGAN+ $\alpha=1$ & 2.307330 & 0.846924 & 1.568153\\
+Darija & Oracle Wiener $\alpha=0.5$ & 2.132234 & 0.890259 & 1.260861\\
+Darija & Oracle Wiener $\alpha=1$ & 2.633639 & 0.904072 & 1.220116\\
+English & Noisy & 1.857025 & 0.912171 & 0.117226\\
+English & MetricGAN+ $\alpha=0.5$ & 2.340922 & 0.922322 & 0.122311\\
+English & MetricGAN+ $\alpha=1$ & 2.577371 & 0.911218 & 0.181837\\
+English & Oracle Wiener $\alpha=0.5$ & 2.256716 & 0.926484 & 0.101291\\
+English & Oracle Wiener $\alpha=1$ & 2.825422 & 0.934339 & 0.086865\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Paired WER contrasts}
+
+Table~\ref{tab:contrasts} reproduces the four enhancement-versus-noisy contrasts per language shown in the notebook. The printed confidence intervals exclude zero for MetricGAN+ at $\alpha=1$ in both languages, for Oracle Wiener at $\alpha=1$ in Darija, and for all four English comparisons. The Darija Oracle Wiener $\alpha=0.5$ interval includes zero; the corresponding Holm-adjusted value is 0.240376. These p-values and intervals must be considered provisional because the analysis emitted divide-by-zero and invalid-value runtime warnings from statsmodels covariance code, and only seven Darija speaker clusters are available.
+
+\begin{table}[ht]
+\centering
+\caption{Notebook-reported paired WER contrasts (left condition minus noisy input). Negative values favor the left condition.}
+\label{tab:contrasts}
+\scriptsize
+\begin{tabular}{llrrrrr}
+\toprule
+Language & Condition & $\Delta$WER & 95\% CI & $p$ & Holm $p$\\
+\midrule
+Darija & MetricGAN+ $\alpha=0.5$ & 0.102293 & [0.005652, 0.240809] & 0.064494 & 0.240376\\
+Darija & MetricGAN+ $\alpha=1$ & 0.248349 & [0.131055, 0.356485] & 0.000300 & 0.001500\\
+Darija & Oracle Wiener $\alpha=0.5$ & $-0.058943$ & [$-0.114169$, 0.010525] & 0.060294 & 0.240376\\
+Darija & Oracle Wiener $\alpha=1$ & $-0.099689$ & [$-0.149427$, $-0.046014$] & 0.000100 & 0.000600\\
+English & MetricGAN+ $\alpha=0.5$ & 0.005085 & [0.002234, 0.008154] & 0.001300 & 0.001300\\
+English & MetricGAN+ $\alpha=1$ & 0.064611 & [0.057226, 0.072650] & 0.000100 & 0.000600\\
+English & Oracle Wiener $\alpha=0.5$ & $-0.015935$ & [$-0.018469$, $-0.013491$] & 0.000100 & 0.000600\\
+English & Oracle Wiener $\alpha=1$ & $-0.030361$ & [$-0.035993$, $-0.025429$] & 0.000100 & 0.000600\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Figures}
+
+Figures~\ref{fig:quality}--\ref{fig:contrasts} are generated from the aggregate values and contrasts embedded in the notebook. Figure~\ref{fig:quality} summarizes PESQ and STOI; Fig.~\ref{fig:wer} compares aggregate WER; and Fig.~\ref{fig:contrasts} visualizes the reported paired WER intervals. No SNR-stratified or calibration-versus-shift figure is reconstructed because the corresponding granular output tables were not embedded in the notebook.
+
+\begin{figure}[ht]
+\centering\includegraphics[width=0.98\linewidth]{figures/fig1_quality_metrics.pdf}
+\caption{Aggregate PESQ and STOI means by language and condition. No intervals were present in the embedded aggregate table.}
+\label{fig:quality}
+\end{figure}
+\begin{figure}[ht]
+\centering\includegraphics[width=0.98\linewidth]{figures/fig2_wer_means.pdf}
+\caption{Aggregate WER means by language and condition. WER is a ratio and may exceed one.}
+\label{fig:wer}
+\end{figure}
+\begin{figure}[ht]
+\centering\includegraphics[width=0.98\linewidth]{figures/fig3_wer_contrasts.pdf}
+\caption{Notebook-reported paired WER differences and 95\% intervals. Negative differences favor the enhancement condition. Interpret with the stated warning and cluster-count limitations.}
+\label{fig:contrasts}
+\end{figure}
+
+\section{Discussion}
+
+The descriptive results illustrate a key distinction for voice-communication systems: a front end can improve a perceptual quality score without improving recognition. MetricGAN+ increases reported PESQ in both languages, while its WER is numerically higher than the noisy baseline at both nonzero coefficients. In contrast, the oracle Wiener reference has lower WER in several conditions. These patterns are consistent with prior observations that enhancement artifacts and recognizer-specific sensitivities can dominate residual-noise reduction \cite{iwamoto2022artifacts,wang2024bridging,chondhekar2025denoising,dutch2026}.
+
+The coefficient path is not uniformly beneficial. At intermediate observation adding, the oracle condition has lower aggregate WER than noisy in both languages, but the Darija interval includes zero after Holm correction. Full enhancement is associated with worse MetricGAN+ WER and lower oracle WER in the displayed aggregates. The contrast suggests that the effect depends on both the enhancement method and language. It does not establish that one coefficient is optimal: only three coefficients were evaluated, and the reported tables do not contain a full condition-by-SNR uncertainty breakdown.
+
+Several limitations restrict inference. First, the original analysis emitted warnings during covariance-model computation. The bootstrap contrasts in the saved output should be recomputed from the underlying paired data, and the affected supportive regression analyses should be inspected before publication. Second, seven Darija contributors provide very few independent clusters. Even cluster bootstrap procedures can have poor calibration with so few clusters; Darija significance should be treated as exploratory, with emphasis on effect estimates and sensitivity analysis. Third, the raw SQLite database, condition-level table, exact bootstrap replicates, and exported figures are unavailable. The reported completion status and numerical summaries are thus not independently auditable from this repository snapshot.
+
+The study also uses simulated additive noise, one selected channel per environment, and a single small ASR model. The oracle Wiener method has privileged access to the true noise realization. DODa speaker labels are release-derived, and Arabic text normalization can materially affect WER. No human listening test or real-world recording evaluation is included. Accordingly, the results do not establish human intelligibility, performance in reverberant or mobile channels, generality to larger recognizers, or broad population-level performance for Moroccan Darija.
+
+\section{Conclusions}
+
+The notebook-reported aggregate outcomes support a cautious conclusion: improvement in perceptual quality does not guarantee improvement in downstream ASR. MetricGAN+ has higher PESQ but higher WER than noisy input in the displayed English and Darija results, whereas the oracle Wiener reference has lower WER in multiple conditions. This paired bilingual design is useful for exposing such quality--task dissociation, but the present numerical claims are provisional. Before submission, the authors should recover and archive the raw run database and analysis outputs, rerun or independently validate the speaker-cluster contrasts, investigate the statsmodels warnings, and conduct sensitivity analyses that acknowledge the seven Darija clusters. The reported results should not be treated as independently verified until those steps are complete.
+
+\section*{Acknowledgments}
+No external funding information was available in the materials reviewed. Authors must replace this statement with the funding agency and grant number, or explicitly state that no external funding was received. Dataset creators and the providers of the Kaggle and Hugging Face resources should be acknowledged as appropriate.
+
+\section*{Declaration of conflicting interests}
+The authors must disclose any financial or non-financial interests relevant to this work. No conflict-of-interest information was supplied for this draft; this declaration requires author verification before submission.
+
+\section*{Declaration of generative AI use}
+Generative AI assistance through Arena.ai Agent Mode was used to draft and organize this manuscript text and to prepare the figure-generation script from the saved notebook outputs. The human authors are responsible for checking all scientific claims, citations, calculations, figures, and final wording. This declaration must be reviewed and amended by the authors to accurately describe all tools used in preparing the submitted manuscript.
+
+\section*{Author contributions}
+For a multi-author submission, replace this placeholder with a CRediT statement identifying the contributions of each human author. Generative AI systems are not authors and must not receive contributor roles. For a single-author paper, follow the journal's current instructions on whether this statement is required.
+
+\begin{thebibliography}{99}
+\bibitem{fu2021metricgan} S. Fu, C. Liao, Y. Tsao, and S. Lin, “MetricGAN+: An Improved Version of MetricGAN for Speech Enhancement,” in \emph{Proc. Interspeech}, 2021, pp. 201--205. Available: \url{https://www.isca-archive.org/interspeech_2021/fu21_interspeech.html}.
+\bibitem{taal2011stoi} C. Taal, R. Hendriks, R. Heusdens, and J. Jensen, “An Algorithm for Intelligibility Prediction of Time--Frequency Weighted Noisy Speech,” \emph{IEEE Trans. Audio, Speech, Language Process.}, vol. 19, no. 7, pp. 2125--2136, 2011. doi: 10.1109/TASL.2011.2114881.
+\bibitem{jensen2016estoi} J. Jensen and C. Taal, “An Algorithm for Predicting the Intelligibility of Speech Masked by Modulated Noise Maskers,” \emph{IEEE/ACM Trans. Audio, Speech, Language Process.}, vol. 24, no. 11, pp. 2009--2022, 2016. doi: 10.1109/TASLP.2016.2585878.
+\bibitem{leroux2019sdr} J. Le Roux, S. Wisdom, H. Erdogan, and J. R. Hershey, “SDR -- Half-Baked or Well Done?” in \emph{Proc. ICASSP}, 2019, pp. 626--630. doi: 10.1109/ICASSP.2019.8683855.
+\bibitem{itu862} ITU-T, “P.862.2: Wideband Extension to Recommendation P.862.” Available: \url{https://www.itu.int/rec/T-REC-P.862.2}.
+\bibitem{panayotov2015librispeech} V. Panayotov, G. Chen, D. Povey, and S. Khudanpur, “LibriSpeech: An ASR Corpus Based on Public Domain Audio Books,” in \emph{Proc. ICASSP}, 2015, pp. 5206--5210. doi: 10.1109/ICASSP.2015.7178964.
+\bibitem{doda} AtlasIA, BIDRY, and ZAIDOUNE, “Moroccan Darija Speech Dataset (DODa),” Kaggle dataset and documentation. Available: \url{https://www.kaggle.com/datasets/youneseloiarm/moroccan-darija-voice-dataset}.
+\bibitem{thiemann2013demand} J. Thiemann, N. Ito, and E. Vincent, “The Diverse Environments Multichannel Acoustic Noise Database (DEMAND),” 2013. Available: \url{https://doi.org/10.5281/zenodo.1227121}.
+\bibitem{radford2023whisper} A. Radford et al., “Robust Speech Recognition via Large-Scale Weak Supervision,” in \emph{Proc. ICML}, 2023. Available: \url{https://arxiv.org/abs/2212.04356}.
+\bibitem{wang2024bridging} W. Wang et al., “Bridging the Gap: Integrating Pre-trained Speech Enhancement and Recognition Models for Robust Speech Recognition,” in \emph{Proc. EUSIPCO}, 2024. Available: \url{https://eurasip.org/Proceedings/Eusipco/Eusipco2024/pdfs/0000426.pdf}.
+\bibitem{bisani2004bootstrap} M. Bisani and H. Ney, “Bootstrap Estimates for Confidence Intervals in ASR Performance Evaluation,” in \emph{Proc. ICASSP}, 2004. doi: 10.1109/ICASSP.2004.1326009.
+\bibitem{holm1979} S. Holm, “A Simple Sequentially Rejective Multiple Test Procedure,” \emph{Scandinavian Journal of Statistics}, vol. 6, no. 2, pp. 65--70, 1979. Available: \url{https://www.jstor.org/stable/4615733}.
+\bibitem{ephraim1984} Y. Ephraim and D. Malah, “Speech Enhancement Using a Minimum Mean-Square Error Short-Time Spectral Amplitude Estimator,” \emph{IEEE Trans. Acoust., Speech, Signal Process.}, vol. 32, no. 6, pp. 1109--1121, 1984. doi: 10.1109/TASSP.1984.1164453.
+\bibitem{modernasr2026} “Too Good to Be True: A Study on Modern Automatic Speech Recognition for the Evaluation of Speech Enhancement,” 2026. Available: \url{https://arxiv.org/html/2605.12107v1}.
+\bibitem{speechbrainmodel} SpeechBrain, “metricgan-plus-voicebank” model card. Available: \url{https://huggingface.co/speechbrain/metricgan-plus-voicebank}.
+\bibitem{iwamoto2022artifacts} K. Iwamoto et al., “How Bad Are Artifacts? Analyzing the Impact of Speech Enhancement Errors on Speech Recognition Performance,” in \emph{Proc. Interspeech}, 2022. Available: \url{https://www.isca-archive.org/interspeech_2022/iwamoto22_interspeech.pdf}.
+\bibitem{chondhekar2025denoising} S. Chondhekar et al., “When De-noising Hurts: A Systematic Study of Speech Enhancement Effects on Modern Medical ASR Systems,” 2025. Available: \url{https://arxiv.org/abs/2512.17562}.
+\bibitem{dutch2026} “A Semi-Spontaneous Dutch Speech Dataset for Speech Enhancement and Speech Recognition,” 2026. Available: \url{https://arxiv.org/html/2603.09725}.
+\bibitem{polar2026} “Where Speech Enhancement Hurts Recognition: An Inference Time Polar Projection Diagnosis,” 2026. Available: \url{https://arxiv.org/html/2607.11157v1}.
+\end{thebibliography}
+\end{document}
